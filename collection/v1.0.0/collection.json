@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.alleforge.com/collection/v1.0.0/collection.json",
+  "title": "AlleForge Collection Interchange",
+  "description": "AlleForge collection interchange format for import and export. Extensions include info.collectionUid, request.requestType, and body modes socketio and websocket.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["info", "item"],
+  "properties": {
+    "info": { "$ref": "#/$defs/info" },
+    "item": {
+      "type": "array",
+      "description": "Root folder tree: folders (nested item[]) or requests (request object).",
+      "items": { "$ref": "#/$defs/collectionNode" }
+    },
+    "variable": { "$ref": "#/$defs/variableList" },
+    "event": { "$ref": "#/$defs/eventList" },
+    "auth": { "$ref": "#/$defs/collectionAuth" }
+  },
+  "$defs": {
+    "info": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["name", "schema"],
+      "properties": {
+        "collectionUid": {
+          "type": "string",
+          "description": "Stable AlleForge collection id for round-trip import and duplicate detection."
+        },
+        "id": {
+          "type": "string",
+          "description": "Legacy or third-party external id (also accepted on import)."
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "schema": {
+          "type": "string",
+          "format": "uri",
+          "const": "https://schemas.alleforge.com/collection/v1.0.0/collection.json"
+        },
+        "version": { "type": "string" }
+      }
+    },
+    "variableList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/variable" }
+    },
+    "variable": {
+      "type": "object",
+      "required": ["key"],
+      "additionalProperties": true,
+      "properties": {
+        "key": { "type": "string" },
+        "value": { "type": "string" },
+        "description": { "type": "string" },
+        "disabled": { "type": "boolean" }
+      }
+    },
+    "eventList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "event": {
+      "type": "object",
+      "required": ["listen", "script"],
+      "properties": {
+        "listen": { "type": "string", "enum": ["prerequest", "test"] },
+        "script": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "const": "text/javascript" },
+            "exec": {
+              "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+            }
+          }
+        }
+      }
+    },
+    "collectionNode": {
+      "oneOf": [{ "$ref": "#/$defs/folder" }, { "$ref": "#/$defs/requestItem" }]
+    },
+    "folder": {
+      "type": "object",
+      "required": ["name", "item"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "item": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/collectionNode" }
+        },
+        "event": { "$ref": "#/$defs/eventList" }
+      }
+    },
+    "requestItem": {
+      "type": "object",
+      "required": ["name", "request"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "request": { "$ref": "#/$defs/request" },
+        "event": { "$ref": "#/$defs/eventList" }
+      }
+    },
+    "request": {
+      "type": "object",
+      "required": ["method", "url"],
+      "additionalProperties": true,
+      "properties": {
+        "method": {
+          "type": "string",
+          "description": "Wire HTTP verb only (GET, POST, …). GraphQL and gRPC use POST; WebSocket and Socket.IO use GET.",
+          "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
+        },
+        "requestType": {
+          "type": "string",
+          "description": "AlleForge protocol; defaults to HTTP when omitted.",
+          "enum": ["HTTP", "GRAPHQL", "WEBSOCKET", "SOCKET_IO", "GRPC"]
+        },
+        "description": { "type": "string" },
+        "header": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/header" }
+        },
+        "url": { "$ref": "#/$defs/url" },
+        "body": { "$ref": "#/$defs/body" },
+        "auth": { "$ref": "#/$defs/collectionAuth" }
+      }
+    },
+    "header": {
+      "type": "object",
+      "required": ["key"],
+      "additionalProperties": true,
+      "properties": {
+        "key": { "type": "string" },
+        "value": { "type": "string" },
+        "type": { "type": "string" },
+        "description": { "type": "string" },
+        "disabled": { "type": "boolean" }
+      }
+    },
+    "url": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "raw": { "type": "string" },
+        "protocol": { "type": "string" },
+        "host": {
+          "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+        },
+        "path": {
+          "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+        },
+        "query": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key"],
+            "properties": {
+              "key": { "type": "string" },
+              "value": { "type": "string" },
+              "description": { "type": "string" },
+              "disabled": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "body": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["raw", "formdata", "urlencoded", "graphql", "socketio", "websocket"]
+        },
+        "raw": { "type": "string" },
+        "options": {
+          "type": "object",
+          "properties": {
+            "raw": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "type": "string",
+                  "enum": ["json", "text", "javascript", "html", "xml"]
+                }
+              }
+            }
+          }
+        },
+        "formdata": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string" },
+              "value": { "type": "string" },
+              "type": { "type": "string", "enum": ["text", "file"] },
+              "description": { "type": "string" },
+              "disabled": { "type": "boolean" }
+            }
+          }
+        },
+        "urlencoded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string" },
+              "value": { "type": "string" },
+              "description": { "type": "string" },
+              "disabled": { "type": "boolean" }
+            }
+          }
+        },
+        "graphql": {
+          "type": "object",
+          "properties": {
+            "query": { "type": "string" },
+            "variables": { "type": "string" }
+          }
+        },
+        "socketio": {
+          "type": "object",
+          "properties": {
+            "event": { "type": "string" },
+            "args": { "type": "string" },
+            "listeners": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "event": { "type": "string" },
+                  "enabled": { "type": "boolean" },
+                  "description": { "type": "string" }
+                }
+              }
+            },
+            "namespace": { "type": "string" },
+            "path": { "type": "string" },
+            "transports": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "payloadType": {
+              "type": "string",
+              "enum": ["text", "json", "number", "boolean"]
+            },
+            "ack": { "type": "boolean" }
+          }
+        },
+        "websocket": {
+          "type": "object",
+          "properties": {
+            "message": { "type": "string" }
+          }
+        }
+      }
+    },
+    "collectionAuth": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["noauth", "bearer", "basic", "apikey"]
+        },
+        "bearer": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/authAttribute" }
+        },
+        "basic": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/authAttribute" }
+        },
+        "apikey": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/authAttribute" }
+        }
+      }
+    },
+    "authAttribute": {
+      "type": "object",
+      "required": ["key"],
+      "properties": {
+        "key": { "type": "string" },
+        "value": { "type": "string" },
+        "type": { "type": "string" }
+      }
+    }
+  }
+}
